@@ -1,0 +1,39 @@
+name: Deploy Shopify Extensions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'extensions/**'
+      - 'shopify.app.toml'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for client_id
+        id: check
+        run: |
+          if grep -q '^client_id' shopify.app.toml; then
+            echo "has_client_id=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_client_id=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Setup Node.js
+        if: steps.check.outputs.has_client_id == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        if: steps.check.outputs.has_client_id == 'true'
+        run: npm ci
+
+      - name: Deploy to Shopify
+        if: steps.check.outputs.has_client_id == 'true'
+        run: npm run deploy -- --force
+        env:
+          SHOPIFY_CLI_PARTNERS_TOKEN: ${{ secrets.SHOPIFY_CLI_PARTNERS_TOKEN }}
